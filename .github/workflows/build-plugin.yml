@@ -1,0 +1,77 @@
+# Reusable workflow: builds the plugin phar (Composer libraries bundled with shaded namespaces).
+#
+# Call it from your plugin repository, see ci.yml and release.yml of presentkim-pm/plugin-template:
+#
+#   jobs:
+#     build:
+#       permissions:
+#         contents: write            # only needed when `release: true`
+#       uses: presentkim-pm/plugin-template/.github/workflows/build-plugin.yml@main
+#       with:
+#         release: true
+#
+# The builder itself (build/build-plugin.php) is checked out from presentkim-pm/plugin-template@main,
+# so the plugin repository does not need to carry a copy of it.
+name: Build plugin
+
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        description: PHP version used to run composer and the builder
+        type: string
+        default: "8.4"
+      release:
+        description: Attach the phar to the GitHub release of the tag that triggered the caller
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+
+      - name: Checkout plugin builder
+        uses: actions/checkout@v4
+        with:
+          repository: presentkim-pm/plugin-template
+          ref: main
+          path: .plugin-builder
+          persist-credentials: false
+
+      - name: Set up PHP ${{ inputs.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.php-version }}
+          extensions: phar, tokenizer, zlib
+          ini-values: phar.readonly=0
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --ignore-platform-req='ext-*'
+
+      - name: Build plugin
+        run: php -d phar.readonly=0 .plugin-builder/build/build-plugin.php . --out .releases
+
+      - name: Upload phar
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-phar
+          path: .releases/*.phar
+          if-no-files-found: error
+
+      - name: Attach phar to the release
+        if: ${{ inputs.release }}
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ${{ github.ref_name }}
+          artifacts: .releases/*.phar
+          allowUpdates: true
+          replacesArtifacts: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          omitPrereleaseDuringUpdate: true
+          omitDraftDuringUpdate: true

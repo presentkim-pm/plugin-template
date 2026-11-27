@@ -1,6 +1,7 @@
 ---
 name: PluginName
 main: kim\present\pluginname\Main
+src-namespace-prefix: kim\present\pluginname
 version: 0.0.1
 api: [ 5.0.0 ]
 author: PresentKim

@@ -1,0 +1,15 @@
+# Composer: vendor/ is never committed, composer.lock IS committed (reproducible releases)
+/vendor/
+
+# Build output of build/build-plugin.php
+/.releases/
+/.plugin-builder/
+
+# PHPUnit
+/.phpunit.cache/
+/.phpunit.result.cache
+
+# IDE / OS
+/.idea/
+/.vscode/
+.DS_Store
