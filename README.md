@@ -20,6 +20,15 @@ in `composer.json`, so development (Composer autoloader) and the phar (PocketMin
 
 `composer.lock` **is committed** so that releases are reproducible. `vendor/` and `.releases/` are ignored.
 
+## Static analysis
+
+```bash
+composer analyse
+```
+
+`phpstan.neon.dist` runs PHPStan at **level 9** with `phpstan-strict-rules`, the same level as axolotl-pm/PocketMine-MP.
+It checks `src/`; add `tests` to its `paths` when the plugin has PHPUnit tests.
+
 ## Add a library
 
 ```bash
@@ -52,7 +61,7 @@ On GitHub (workflows in `.github/workflows/`):
 
 | file | trigger | does |
 | --- | --- | --- |
-| `ci.yml` | push to `main`, pull request | `composer install`, PHPUnit (if `phpunit.xml.dist` exists), builds the phar |
+| `ci.yml` | push to `main`, pull request | `composer install`, PHPStan (if `phpstan.neon.dist` exists), PHPUnit (if `phpunit.xml.dist` exists), builds the phar |
 | `release.yml` | tag push | builds the phar and attaches it to the GitHub release of that tag |
 | `build-plugin.yml` | `workflow_call` | the reusable build (inputs: `php-version` = `8.4`, `release` = `false`) |
 
