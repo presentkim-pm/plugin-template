@@ -22,6 +22,7 @@ use RecursiveIteratorIterator;
 use function presentkim\pluginbuilder\lintFiles;
 use function presentkim\pluginbuilder\resolveBundle;
 use function presentkim\pluginbuilder\injectRequires;
+use function presentkim\pluginbuilder\orderByDependency;
 use function presentkim\pluginbuilder\readPluginYml;
 use presentkim\pluginbuilder\BuildException;
 use function presentkim\pluginbuilder\relativePath;
@@ -127,6 +128,7 @@ same("libs/f.php", relativePath("src", "src/libs/f.php"), "relativePath below");
 same("../a/b.php", relativePath("src/x", "src/a/b.php"), "relativePath sideways");
 
 // ---------------------------------------------------------------------------------------------------------------------
+section("plugin.yml and orderByDependency");
 
 $ymlDir = sys_get_temp_dir() . "/plugin-builder-yml-" . getmypid();
 @mkdir($ymlDir, 0777, true);
@@ -143,6 +145,9 @@ try{
 unlink($ymlDir . "/plugin.yml");
 rmdir($ymlDir);
 
+same(["b", "c", "a", "d"], orderByDependency(["a", "b", "c", "d"], ["a" => ["require" => ["c" => "*", "b" => "*"]], "d" => ["require" => ["b" => "*"]]]), "dependencies first, ties alphabetical");
+same(["b", "a"], orderByDependency(["a", "b"], ["a" => ["require" => ["b" => "*"]], "b" => ["require" => ["a" => "*"]]]), "cycle lists every name once");
+same(["impl", "a"], orderByDependency(["a", "impl"], ["a" => ["require" => ["api" => "*"]], "impl" => ["provide" => ["api" => "1.0"]]]), "requirement satisfied through provide");
 
 // ---------------------------------------------------------------------------------------------------------------------
 section("resolveBundle: server closure with a crafted installed.json");

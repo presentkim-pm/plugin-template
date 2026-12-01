@@ -286,7 +286,9 @@ function resolveBundle(array $packages, array $dev, array $serverNames) : array{
 }
 
 /**
- * Dependencies first, ties alphabetical (same idea as Composer's autoload files order).
+ * Dependencies first, ties alphabetical (same idea as Composer's autoload files order). A requirement on a name that a
+ * listed package replaces or provides counts as a requirement on that package. Cycles are broken at the first package
+ * visited again, so the result always lists every name exactly once.
  *
  * @param list<string> $names
  * @param array<string, array<string, mixed>> $packages
@@ -294,10 +296,16 @@ function resolveBundle(array $packages, array $dev, array $serverNames) : array{
  */
 function orderByDependency(array $names, array $packages) : array{
     sort($names, SORT_STRING);
-    $set = array_fill_keys($names, true);
+    // required name => listed package that satisfies it (itself, or through replace/provide)
+    $providers = array_combine($names, $names);
+    foreach($names as $name){
+        foreach(array_keys(($packages[$name]["replace"] ?? []) + ($packages[$name]["provide"] ?? [])) as $virtual){
+            $providers[$virtual] ??= $name;
+        }
+    }
     $ordered = [];
     $state = [];
-    $visit = static function(string $name) use (&$visit, &$ordered, &$state, $set, $packages) : void{
+    $visit = static function(string $name) use (&$visit, &$ordered, &$state, $providers, $packages) : void{
         if(isset($state[$name])){
             return;
         }
@@ -305,8 +313,9 @@ function orderByDependency(array $names, array $packages) : array{
         $dependencies = array_keys($packages[$name]["require"] ?? []);
         sort($dependencies, SORT_STRING);
         foreach($dependencies as $dependency){
-            if(isset($set[$dependency])){
-                $visit($dependency);
+            $target = $providers[$dependency] ?? null;
+            if($target !== null && $target !== $name){
+                $visit($target);
             }
         }
         $ordered[] = $name;
