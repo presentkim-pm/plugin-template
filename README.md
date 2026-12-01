@@ -67,8 +67,8 @@ does not exist).
 
 ## How shading works
 
-`build/build-plugin.php` is a single PHP file (no Composer dependencies of its own; ext-phar and ext-tokenizer; ext-yaml
-is used when loaded, else symfony/yaml from `vendor/` when present, else a small built-in reader).
+`build/build-plugin.php` is a single PHP file (ext-phar and ext-tokenizer). `plugin.yml` is read with ext-yaml, the same
+parser PocketMine-MP uses, when it is loaded, else with symfony/yaml from `vendor/` (a `require-dev` of this template).
 
 1. **Which packages are bundled.** It reads `vendor/composer/installed.json` (so `composer install` must have run).
    Bundled = all **non-dev** packages, **minus** the server (`axolotl-pm/pocketmine-mp`, `pocketmine/pocketmine-mp`),
@@ -133,6 +133,6 @@ PocketMine involved). Both layouts, with and without `src-namespace-prefix`, are
   fail the lint.
 - Phar entry modification times are the build time, so the phar is not byte-for-byte reproducible (the file order,
   metadata with `SOURCE_DATE_EPOCH`, and content are deterministic).
-- `plugin.yml` is read with ext-yaml when available; the built-in fallback reader only understands top-level scalars
-  and simple lists (enough for `name`, `main`, `version`, `api`, `src-namespace-prefix` and the metadata keys). The file
+- `plugin.yml` needs ext-yaml or symfony/yaml; the build stops with a clear message when neither is available. An
+  unquoted `version: 1.0` is a number in YAML and becomes `1`, exactly as on the server, so quote versions. The file
   inside the phar is always the unmodified `plugin.yml`.

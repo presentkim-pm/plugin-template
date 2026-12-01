@@ -14,7 +14,7 @@
  *
  * See README.md of the plugin template for the design and the limitations.
  *
- * Requires PHP 8.3+ with ext-phar and ext-tokenizer. ext-yaml is optional (see readPluginYml()).
+ * Requires PHP 8.3+ with ext-phar and ext-tokenizer. Reading plugin.yml needs ext-yaml or symfony/yaml (see parseYaml()).
  */
 
 declare(strict_types=1);
@@ -107,8 +107,45 @@ function removeDir(string $dir) : void{
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * Reads plugin.yml. Uses ext-yaml when loaded, else symfony/yaml from the project's vendor directory when present,
- * else a minimal reader that understands what the builder needs (top-level scalars and simple lists).
+ * Parses YAML text the same way PocketMine-MP does: with ext-yaml when it is loaded (PocketMine-MP itself requires it),
+ * else with symfony/yaml, looked up in the project's vendor directory and then in the builder's own.
+ *
+ * @return array<mixed>
+ */
+function parseYaml(string $text, string $projectDir) : array{
+    if(function_exists("yaml_parse")){
+        $data = @yaml_parse($text);
+        if(!is_array($data)){
+            fail("plugin.yml is not a valid YAML mapping");
+        }
+        return $data;
+    }
+    if(!class_exists(Yaml::class)){
+        foreach([$projectDir . "/vendor/autoload.php", __DIR__ . "/../vendor/autoload.php"] as $autoload){
+            if(is_file($autoload)){
+                require_once $autoload;
+                if(class_exists(Yaml::class)){
+                    break;
+                }
+            }
+        }
+    }
+    if(!class_exists(Yaml::class)){
+        fail("Reading plugin.yml needs ext-yaml or symfony/yaml. Enable ext-yaml, or run 'composer require --dev symfony/yaml' in $projectDir");
+    }
+    try{
+        $data = Yaml::parse($text);
+    }catch(\Symfony\Component\Yaml\Exception\ParseException $e){
+        fail("plugin.yml is not valid YAML: " . $e->getMessage());
+    }
+    if(!is_array($data)){
+        fail("plugin.yml is not a valid YAML mapping");
+    }
+    return $data;
+}
+
+/**
+ * Reads plugin.yml and checks the keys the builder needs.
  *
  * @return array<string, mixed>
  */
@@ -117,20 +154,7 @@ function readPluginYml(string $projectDir) : array{
     if(!is_file($path)){
         fail("plugin.yml not found in $projectDir");
     }
-    $text = (string) file_get_contents($path);
-
-    $data = null;
-    if(function_exists("yaml_parse")){
-        $data = @yaml_parse($text);
-    }elseif(is_file($projectDir . "/vendor/autoload.php")){
-        require_once $projectDir . "/vendor/autoload.php";
-        if(class_exists(Yaml::class)){
-            $data = Yaml::parse($text);
-        }
-    }
-    if(!is_array($data)){
-        $data = parseMinimalYaml($text);
-    }
+    $data = parseYaml((string) file_get_contents($path), $projectDir);
 
     foreach(["name", "main", "version"] as $key){
         if(!isset($data[$key]) || !is_scalar($data[$key]) || (string) $data[$key] === ""){
@@ -142,54 +166,6 @@ function readPluginYml(string $projectDir) : array{
         $data["src-namespace-prefix"] = trim((string) $data["src-namespace-prefix"], "\\");
     }
     return $data;
-}
-
-function unquoteYamlScalar(string $value) : string{
-    $value = trim($value);
-    if(preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $m) === 1){
-        return stripcslashes($m[1]);
-    }
-    if(preg_match("/^'((?:[^']|'')*)'/", $value, $m) === 1){
-        return str_replace("''", "'", $m[1]);
-    }
-    // strip a trailing comment of an unquoted scalar
-    return trim((string) preg_replace('/\s+#.*$/', "", $value));
-}
-
-/**
- * Minimal YAML reader: top-level "key: scalar", "key: [a, b]" and "key:" followed by "- item" lines.
- * Nested mappings (commands, permissions...) are ignored.
- *
- * @return array<string, mixed>
- */
-function parseMinimalYaml(string $text) : array{
-    $result = [];
-    $currentList = null;
-    foreach(preg_split('/\R/', $text) as $line){
-        if(trim($line) === "" || ltrim($line)[0] === "#" || $line === "---" || $line === "..."){
-            continue;
-        }
-        if(preg_match('/^([A-Za-z0-9_.\-]+)\s*:\s*(.*)$/', $line, $m) === 1){
-            $currentList = null;
-            $value = trim($m[2]);
-            if($value === "" || $value[0] === "#"){
-                $result[$m[1]] = null;
-                $currentList = $m[1];
-            }elseif($value[0] === "["){
-                $inner = trim((string) preg_replace('/\s+#.*$/', "", $value));
-                $inner = trim($inner, "[]");
-                $result[$m[1]] = $inner === "" ? [] : array_map("presentkim\\pluginbuilder\\unquoteYamlScalar", explode(",", $inner));
-            }else{
-                $result[$m[1]] = unquoteYamlScalar($value);
-            }
-        }elseif($currentList !== null && preg_match('/^\s+-\s+(.*)$/', $line, $m) === 1){
-            if(!is_array($result[$currentList])){
-                $result[$currentList] = [];
-            }
-            $result[$currentList][] = unquoteYamlScalar($m[1]);
-        }
-    }
-    return $result;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

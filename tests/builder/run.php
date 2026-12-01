@@ -22,7 +22,8 @@ use RecursiveIteratorIterator;
 use function presentkim\pluginbuilder\lintFiles;
 use function presentkim\pluginbuilder\resolveBundle;
 use function presentkim\pluginbuilder\injectRequires;
-use function presentkim\pluginbuilder\parseMinimalYaml;
+use function presentkim\pluginbuilder\readPluginYml;
+use presentkim\pluginbuilder\BuildException;
 use function presentkim\pluginbuilder\relativePath;
 use presentkim\pluginbuilder\Shader;
 
@@ -124,11 +125,24 @@ $injected = injectRequires("<?php\n\ndeclare(strict_types=1);\n\nnamespace a\\b;
 check(str_contains($injected, "namespace a\\b; /* shaded library bootstrap */\n\nrequire_once __DIR__ . '/libs/f.php';\n\nrequire_once __DIR__ . '/../x/g.php';\n\nuse X\\Y;"), "require_once injected after the namespace declaration");
 same("libs/f.php", relativePath("src", "src/libs/f.php"), "relativePath below");
 same("../a/b.php", relativePath("src/x", "src/a/b.php"), "relativePath sideways");
-same(
-    ["name" => "A B", "api" => ["5.0.0", "5.1.0"], "authors" => ["x", "y"], "main" => "a\\b\\C", "version" => "1.0", "commands" => null],
-    parseMinimalYaml("---\nname: \"A B\" # c\napi: [ 5.0.0, '5.1.0' ]\nauthors:\n  - x\n  - y\nmain: a\\b\\C\nversion: 1.0\ncommands:\n  foo:\n    description: z\n...\n"),
-    "minimal yaml reader"
-);
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+$ymlDir = sys_get_temp_dir() . "/plugin-builder-yml-" . getmypid();
+@mkdir($ymlDir, 0777, true);
+file_put_contents($ymlDir . "/plugin.yml", "name: \"A B\" # c\nmain: a\\b\\C\nversion: \"1.0\"\nsrc-namespace-prefix: a\\b\\\ncommands:\n  foo:\n    aliases: [f]\n");
+$yml = readPluginYml($ymlDir);
+same(["A B", "a\\b\\C", "1.0", "a\\b", ["f"]], [$yml["name"], $yml["main"], $yml["version"], $yml["src-namespace-prefix"], $yml["commands"]["foo"]["aliases"] ?? null], "plugin.yml read with nested mappings");
+file_put_contents($ymlDir . "/plugin.yml", "name: [unclosed\n");
+try{
+    readPluginYml($ymlDir);
+    check(false, "invalid plugin.yml fails");
+}catch(BuildException){
+    check(true, "invalid plugin.yml fails");
+}
+unlink($ymlDir . "/plugin.yml");
+rmdir($ymlDir);
+
 
 // ---------------------------------------------------------------------------------------------------------------------
 section("resolveBundle: server closure with a crafted installed.json");

@@ -45,7 +45,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ inputs.php-version }}
-          extensions: phar, tokenizer, zlib
+          extensions: phar, tokenizer, zlib, yaml
           ini-values: phar.readonly=0
           coverage: none
           tools: composer:v2
