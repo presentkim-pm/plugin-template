@@ -70,7 +70,7 @@ out of this repository, so plugin repositories need no copy of it. After creatin
 delete `build/`, `tests/builder/` and `.github/workflows/build-plugin.yml` from it (only `ci.yml`, `release.yml` are
 needed), or keep them to build offline.
 
-To release: bump `version` in `plugin.yml`, push a tag (`git tag v1.0.0 && git push --tags`). Create the GitHub release
+To release: bump `version` in `plugin.yml`, push a tag without a `v` prefix (`git tag 1.0.0 && git push --tags`). Create the GitHub release
 yourself first if you want release notes - the workflow only uploads/updates the phar (and creates the release when it
 does not exist).
 
