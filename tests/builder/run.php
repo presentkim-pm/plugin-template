@@ -234,6 +234,9 @@ function createLibraries(string $root) : void{
         "autoload" => ["psr-4" => ["acme\\fixturelib\\" => "src/"], "files" => ["src/functions.php"]],
     ]));
     write("$root/lib/LICENSE", "MIT fixture license\n");
+    // resources/ of a library are read relative to its source directory, like toast-utils does with its pack
+    write("$root/lib/resources/pack/data.txt", "res:ok\n");
+    write("$root/lib/src/Resource.php", "<?php\ndeclare(strict_types=1);\nnamespace acme\\fixturelib;\nfinal class Resource{\n    public static function read() : string{\n        return trim((string) @file_get_contents(dirname(__DIR__) . '/resources/pack/data.txt'));\n    }\n}\n");
     write("$root/lib/src/functions.php", "<?php\ndeclare(strict_types=1);\nnamespace acme\\fixturelib;\nfunction greet_fn() : string{\n    return 'fn:' . __FUNCTION__;\n}\n");
     write("$root/lib/src/sub/Thing.php", "<?php\ndeclare(strict_types=1);\nnamespace acme\\fixturelib\\sub;\nfinal class Thing{\n    public function name() : string{\n        return 'thing';\n    }\n}\n");
     write("$root/lib/src/Greeter.php", <<<'PHP'
@@ -321,6 +324,7 @@ final class Main{
             (new Thing())->name(),
             \acme\fixturelib\Greeter::SELF,
             \pocketmine\plugin\PluginBase::class,
+            \acme\fixturelib\Resource::read(),
         ]);
     }
 }
@@ -372,7 +376,7 @@ foreach([true, false] as $withPrefix){
     $libRoot = $withPrefix ? "src/libs" : "src/acme/fixtureplugin/libs";
     $mainFile = $withPrefix ? "src/Main.php" : "src/acme/fixtureplugin/Main.php";
     $ns = "acme\\fixtureplugin\\libs\\";
-    foreach(["$libRoot/acme/fixturelib/Greeter.php", "$libRoot/acme/fixturelib/sub/Thing.php", "$libRoot/acme/fixturelib/functions.php", "$libRoot/acme/fixturedep/Decorator.php", $mainFile, "plugin.yml", "resources/config.yml", "LICENSE", "licenses/acme/fixture-lib/LICENSE"] as $expected){
+    foreach(["$libRoot/acme/fixturelib/Greeter.php", "$libRoot/acme/fixturelib/sub/Thing.php", "$libRoot/acme/fixturelib/functions.php", "$libRoot/acme/fixturedep/Decorator.php", $mainFile, "plugin.yml", "resources/config.yml", "LICENSE", "licenses/acme/fixture-lib/LICENSE", "$libRoot/acme/resources/pack/data.txt"] as $expected){
         check(in_array($expected, $entries, true), "phar contains $expected");
     }
     check(array_filter($entries, static fn($e) => str_contains($e, "pocketmine") || str_contains($e, "serverdep") || str_contains($e, "server-dep")) === [], "server and server dependencies are not bundled");
@@ -431,6 +435,7 @@ echo (new \\acme\\fixtureplugin\\Main())->run();
     check($code === 0, "shaded library runs from the phar", $stdout . $stderr);
     check(str_contains($stdout, "[Hello x]|thing|{$ns}acme\\fixturelib\\Greeter|pocketmine\\plugin\\PluginBase|fn:{$ns}acme\\fixturelib\\greet_fn|literal-ok|literal2-ok"), "library output is correct (class strings resolve to shaded classes)", $stdout);
     check(str_ends_with($stdout, "#fn:{$ns}acme\\fixturelib\\greet_fn#thing#{$ns}acme\\fixturelib\\Greeter#pocketmine\\plugin\\PluginBase") || str_contains($stdout, "#thing#{$ns}acme\\fixturelib\\Greeter#pocketmine"), "plugin output is correct", $stdout);
+    check(str_ends_with($stdout, "#res:ok"), "library resources are found relative to the shaded library code", $stdout);
 
     // --no-prune/--no-compress are accepted and the build is repeatable over an existing phar
     [$code, $stdout, $stderr] = run([PHP_BINARY, "-d", "phar.readonly=0", BUILDER, $plugin, "--no-prune", "--no-compress", "--out", "out2"]);

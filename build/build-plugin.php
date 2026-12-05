@@ -724,6 +724,32 @@ function build(string $projectDir, array $options) : string{
                 }
             }
         }
+        // resources/ of the package: copied next to its shaded sources so that the package root seen from its code
+        // (dirname(__DIR__, n) . "/resources/...") points at them, the same layout as in vendor/
+        $resourceDir = $package["_path"] . "/resources";
+        if(is_dir($resourceDir)){
+            $roots = [];
+            foreach($autoload["namespaces"] as $namespace => $dirs){
+                foreach($dirs as $dir){
+                    $relativeDir = trim(substr($dir, strlen($package["_path"])), "/");
+                    $depth = $relativeDir === "" ? 0 : substr_count($relativeDir, "/") + 1;
+                    $segments = explode("/", rtrim($namespaceToPath($namespaceMap[$namespace]), "/"));
+                    if($depth >= count($segments)){
+                        warn("$packageName: resources/ not bundled, its autoload directory '$relativeDir' is deeper than the shaded path");
+                        continue;
+                    }
+                    $roots[implode("/", array_slice($segments, 0, count($segments) - $depth))] = true;
+                }
+            }
+            foreach(array_keys($roots) as $root){
+                $count = 0;
+                foreach(listFiles($resourceDir) as $rel){
+                    $addFile("$root/resources/$rel", (string) file_get_contents("$resourceDir/$rel"), $packageName);
+                    ++$count;
+                }
+                out("  resources of $packageName: $count files at $root/resources/");
+            }
+        }
         foreach($autoload["files"] as $file){
             if(!isset($sourceToPhar[$file])){
                 $pharPath = $namespaceToPath($shadePrefix) . "_autoload/" . $packageName . "/"

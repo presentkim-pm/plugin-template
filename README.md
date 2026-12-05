@@ -101,7 +101,11 @@ parser PocketMine-MP uses, when it is loaded, else with symfony/yaml from `vendo
    on. Dependencies' files come first. Why this and not a `plugin.yml` hook or a generated bootstrap class: there is
    no such hook; the main file is the only file guaranteed to be loaded first, and it needs no change to your sources.
 6. **Other files.** `plugin.yml`, `src/`, `resources/` and your `LICENSE` are copied as they are (php files rewritten).
-   License files of bundled packages go to `licenses/<vendor>/<package>/`. Tests, `vendor/`, `composer.*`, `README`,
+   License files of bundled packages go to `licenses/<vendor>/<package>/`. The `resources/` directory of a bundled
+   package is copied next to its shaded sources, at the place its package root has when seen from its code: a library
+   whose PSR-4 directory is `src/kim/present/utils/toast/` and that reads `dirname(__DIR__, 5) . "/resources/pack"`
+   finds its files in the phar just as it does in `vendor/`. If two libraries put a different file at the same path
+   there, the build fails. Tests, `vendor/`, `composer.*`, `README`,
    `assets/` and dotfiles are not shipped.
 7. **Checks and output.** Every generated PHP file is linted with the running PHP binary (`php -l`); any error fails the
    build. The phar (`<name>_v<version>.phar`, sorted file order, GZ-compressed when available, SHA256 signature) gets a
@@ -123,7 +127,8 @@ PocketMine involved). Both layouts, with and without `src-namespace-prefix`, are
 ## Limitations
 
 - Only **PSR-4 / namespaced PSR-0 / `files`** autoloading is bundled. `classmap`-only packages and global (empty)
-  namespaces cannot be shaded; the builder warns and ignores them. Resources of libraries are not bundled.
+  namespaces cannot be shaded; the builder warns and ignores them. Of the non-PHP files of a library, only
+  `resources/` and the files inside its autoload directories are bundled.
 - Namespaces are rewritten textually per token, not by static analysis. Not handled: names that are only resolved at
   runtime from concatenated strings (`'Foo\\' . $name`), names relative to the current namespace that cross the
   bundled namespace boundary, group use whose prefix is *above* a bundled namespace (`use Vendor\{Pkg\Foo}` when only
